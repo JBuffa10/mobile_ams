@@ -93,9 +93,10 @@ class _VideoTimelineScreenState extends State<VideoTimelineScreen> {
             ? const Center(child: CircularProgressIndicator())
             : SafeArea(
                 minimum: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+                child: SingleChildScrollView(
+                  child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                   Glass(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,25 +130,10 @@ class _VideoTimelineScreenState extends State<VideoTimelineScreen> {
                           ],
                         ),
                         const SizedBox(height: 12),
-                        SizedBox(
-                          height: 90,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: dates.length,
-                            separatorBuilder: (_, __) => const SizedBox(width: 12),
-                            itemBuilder: (context, index) {
-                              final d = dates[index];
-                              final isSel = selected != null &&
-                                  d.year == selected!.year &&
-                                  d.month == selected!.month &&
-                                  d.day == selected!.day;
-                              return _DatePill(
-                                date: d,
-                                selected: isSel,
-                                onTap: () => setState(() => selected = d),
-                              );
-                            },
-                          ),
+                        _MonthGrid(
+                          dates: dates,
+                          selected: selected,
+                          onSelect: (d) => setState(() => selected = d),
                         ),
                         const SizedBox(height: 16),
                         Glass(
@@ -190,24 +176,22 @@ class _VideoTimelineScreenState extends State<VideoTimelineScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Expanded(
-                    child: Glass(
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.video_collection_outlined, size: 42, color: Colors.white.withOpacity(.9)),
-                            const SizedBox(height: 10),
-                            Text(
-                              selected == null
-                                  ? 'Select a date'
-                                  : 'No videos for ${_fmt(selected!)}',
-                              style: const TextStyle(color: Colors.white70),
-                            ),
-                            const SizedBox(height: 6),
-                            const Text('This is a demo of the timeline view.', style: TextStyle(color: Colors.white30)),
-                          ],
-                        ),
+                  Glass(
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.video_collection_outlined, size: 42, color: Colors.white.withOpacity(.9)),
+                          const SizedBox(height: 10),
+                          Text(
+                            selected == null
+                                ? 'Select a date'
+                                : 'No videos for ${_fmt(selected!)}',
+                            style: const TextStyle(color: Colors.white70),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text('This is a demo of the timeline view.', style: TextStyle(color: Colors.white30)),
+                        ],
                       ),
                     ),
                   ),
@@ -215,6 +199,7 @@ class _VideoTimelineScreenState extends State<VideoTimelineScreen> {
               ),
             ),
         ),
+      ),
     );
   }
 
@@ -233,7 +218,8 @@ class _DatePill extends StatelessWidget {
   final DateTime date;
   final bool selected;
   final VoidCallback onTap;
-  const _DatePill({required this.date, required this.selected, required this.onTap});
+  final double? width;
+  const _DatePill({required this.date, required this.selected, required this.onTap, this.width});
 
   @override
   Widget build(BuildContext context) {
@@ -243,7 +229,7 @@ class _DatePill extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(18),
       child: Container(
-        width: 86,
+        width: width ?? 86,
         decoration: BoxDecoration(
           gradient: selected
               ? LinearGradient(colors: [accent, accent.withOpacity(.7)])
@@ -334,6 +320,63 @@ class _YearDropdown extends StatelessWidget {
           if (y != null) onChanged(y);
         },
       ),
+    );
+  }
+}
+
+class _MonthGrid extends StatelessWidget {
+  final List<DateTime> dates; // assumes all dates belong to same month
+  final DateTime? selected;
+  final ValueChanged<DateTime> onSelect;
+  const _MonthGrid({required this.dates, required this.selected, required this.onSelect});
+
+  @override
+  Widget build(BuildContext context) {
+    if (dates.isEmpty) return const SizedBox.shrink();
+    final first = dates.first;
+    // Sunday-start index: 0 for Sunday, 1 for Monday, ... 6 for Saturday
+    final startOffset = first.weekday % 7;
+    final total = startOffset + dates.length;
+    final trailing = (7 - (total % 7)) % 7;
+    final itemCount = total + trailing;
+
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 7,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+        childAspectRatio: 1.1,
+      ),
+      itemCount: itemCount,
+      itemBuilder: (context, index) {
+        if (index < startOffset || index >= startOffset + dates.length) {
+          // Empty filler for days outside this month
+          return Opacity(
+            opacity: 0.15,
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(.03),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: Colors.white.withOpacity(.06)),
+              ),
+            ),
+          );
+        }
+        final dayIndex = index - startOffset;
+        final d = dates[dayIndex];
+        final isSel = selected != null &&
+            d.year == selected!.year &&
+            d.month == selected!.month &&
+            d.day == selected!.day;
+        return _DatePill(
+          date: d,
+          selected: isSel,
+          onTap: () => onSelect(d),
+          width: double.infinity,
+        );
+      },
     );
   }
 }
