@@ -17,21 +17,29 @@ class VideoTimelineScreen extends StatefulWidget {
 }
 
 class _VideoTimelineScreenState extends State<VideoTimelineScreen> {
-  // Demo dates: chronological left to right
-  final List<DateTime> dates = List.generate(12, (i) => DateTime.now().subtract(Duration(days: (11 - i))));
-  DateTime? selected;
+  // Month navigation + selection
+  late int _selectedYear;
+  late int _selectedMonth; // 1-12
+  late List<DateTime> dates; // all days of the selected month
+  DateTime? selected; // selected day
 
-  VideoApi? _api; // <-- NEW
+  VideoApi? _api; // user-scoped API client
   
 
   @override
   void initState() {
     super.initState();
-    selected = dates.isNotEmpty ? dates.last : null;
-    _initApi(); // <-- NEW
+    final now = DateTime.now();
+    _selectedYear = now.year;
+    _selectedMonth = now.month;
+    dates = _daysInMonth(_selectedYear, _selectedMonth);
+    // Default select today if within the visible month
+    final hasToday = dates.any((d) => d.year == now.year && d.month == now.month && d.day == now.day);
+    selected = hasToday ? DateTime(now.year, now.month, now.day) : null;
+    _initApi();
   }
 
-  Future<void> _initApi() async {              // <-- NEW
+  Future<void> _initApi() async {
     final uid = await ApiClient.userId;
     if (!mounted) return;
     if (uid == null) {
@@ -41,6 +49,35 @@ class _VideoTimelineScreenState extends State<VideoTimelineScreen> {
       return;
     }
     setState(() => _api = VideoApi(uid));
+  }
+
+  List<DateTime> _daysInMonth(int year, int month) {
+    final first = DateTime(year, month, 1);
+    final lastDay = DateTime(year, month + 1, 0).day; // day 0 of next month = last day previous
+    return List.generate(lastDay, (i) => DateTime(year, month, i + 1));
+  }
+
+  void _setMonth(int year, int month) {
+    setState(() {
+      _selectedYear = year;
+      _selectedMonth = month;
+      dates = _daysInMonth(_selectedYear, _selectedMonth);
+      // Keep selection if still within the same Y/M; otherwise clear
+      if (selected == null ||
+          selected!.year != _selectedYear ||
+          selected!.month != _selectedMonth) {
+        selected = null;
+      }
+    });
+  }
+
+  void _shiftMonth(int delta) {
+    final y = _selectedYear;
+    final m = _selectedMonth;
+    final newMonth = m + delta;
+    final newYear = y + ((newMonth - 1) ~/ 12);
+    final normalizedMonth = ((newMonth - 1) % 12) + 1;
+    _setMonth(newYear, normalizedMonth);
   }
 
   @override
@@ -63,7 +100,34 @@ class _VideoTimelineScreenState extends State<VideoTimelineScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Timeline', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
+                        // Month/Year navigation controls
+                        Row(
+                          children: [
+                            IconButton(
+                              tooltip: 'Previous month',
+                              onPressed: () => _shiftMonth(-1),
+                              icon: const Icon(Icons.chevron_left, color: Colors.white70),
+                            ),
+                            const SizedBox(width: 4),
+                            _MonthDropdown(
+                              month: _selectedMonth,
+                              onChanged: (m) => _setMonth(_selectedYear, m),
+                            ),
+                            const SizedBox(width: 8),
+                            _YearDropdown(
+                              year: _selectedYear,
+                              onChanged: (y) => _setMonth(y, _selectedMonth),
+                            ),
+                            const SizedBox(width: 4),
+                            IconButton(
+                              tooltip: 'Next month',
+                              onPressed: () => _shiftMonth(1),
+                              icon: const Icon(Icons.chevron_right, color: Colors.white70),
+                            ),
+                            const Spacer(),
+                            const Text('Timeline', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
+                          ],
+                        ),
                         const SizedBox(height: 12),
                         SizedBox(
                           height: 90,
@@ -92,14 +156,24 @@ class _VideoTimelineScreenState extends State<VideoTimelineScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  'Your videos on ${_fmt(selected ?? DateTime.now())}',
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
+                                if (selected != null)
+                                  Text(
+                                    'Your videos on ${_fmt(selected!)}',
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                else
+                                  Text(
+                                    'Pick a date in ${_month(_selectedMonth)} $_selectedYear',
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
                                   ),
-                                ),
                                 const SizedBox(height: 8),
                                 if (selected != null)
                                   VideoListForDay(api: _api!, date: selected!)
@@ -190,6 +264,75 @@ class _DatePill extends StatelessWidget {
             Text(day, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: selected ? Colors.black : Colors.white)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _MonthDropdown extends StatelessWidget {
+  final int month; // 1-12
+  final ValueChanged<int> onChanged;
+  const _MonthDropdown({required this.month, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    const names = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(.06),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white.withOpacity(.1)),
+      ),
+      child: DropdownButton<int>(
+        value: month,
+        dropdownColor: const Color(0xFF1A1F21),
+        underline: const SizedBox.shrink(),
+        iconEnabledColor: Colors.white70,
+        style: const TextStyle(color: Colors.white),
+        items: List.generate(12, (i) {
+          final m = i + 1;
+          return DropdownMenuItem(
+            value: m,
+            child: Text(names[i]),
+          );
+        }),
+        onChanged: (m) {
+          if (m != null) onChanged(m);
+        },
+      ),
+    );
+  }
+}
+
+class _YearDropdown extends StatelessWidget {
+  final int year;
+  final ValueChanged<int> onChanged;
+  const _YearDropdown({required this.year, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final nowYear = DateTime.now().year;
+    final years = List.generate(15, (i) => nowYear - i); // last 15 years
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(.06),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white.withOpacity(.1)),
+      ),
+      child: DropdownButton<int>(
+        value: year,
+        dropdownColor: const Color(0xFF1A1F21),
+        underline: const SizedBox.shrink(),
+        iconEnabledColor: Colors.white70,
+        style: const TextStyle(color: Colors.white),
+        items: years
+            .map((y) => DropdownMenuItem(value: y, child: Text(y.toString())))
+            .toList(),
+        onChanged: (y) {
+          if (y != null) onChanged(y);
+        },
       ),
     );
   }
