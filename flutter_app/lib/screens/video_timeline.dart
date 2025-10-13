@@ -8,6 +8,7 @@ import '../widgets/video_list_for_day.dart';  // list UI for a day's videos
 
 const Color bg = Color(0xFF0D1214);
 const Color accent = Colors.yellowAccent;
+const Color presenceAccent = Colors.orangeAccent; // soft orange highlight for days with videos
 
 class VideoTimelineScreen extends StatefulWidget {
   const VideoTimelineScreen({super.key});
@@ -24,6 +25,10 @@ class _VideoTimelineScreenState extends State<VideoTimelineScreen> {
   DateTime? selected; // selected day
 
   VideoApi? _api; // user-scoped API client
+  // Month-wide presence map: which dates have videos
+  Set<String> _daysWithVideos = <String>{};
+  bool _loadingPresence = false;
+  final Map<String, List<VideoItem>> _cache = {}; // cache per YYYY-MM-DD
   
 
   @override
@@ -48,7 +53,9 @@ class _VideoTimelineScreenState extends State<VideoTimelineScreen> {
       );
       return;
     }
-    setState(() => _api = VideoApi(uid));
+    setState(() => _api = CachingVideoApi(uid, _cache));
+    // After API is ready, load presence for current month
+    await _loadMonthVideoPresence();
   }
 
   List<DateTime> _daysInMonth(int year, int month) {
@@ -68,7 +75,12 @@ class _VideoTimelineScreenState extends State<VideoTimelineScreen> {
           selected!.month != _selectedMonth) {
         selected = null;
       }
+      // Clear presence while reloading
+      _daysWithVideos = <String>{};
+      _loadingPresence = true;
     });
+    // Kick off presence load for the new month
+    _loadMonthVideoPresence();
   }
 
   void _shiftMonth(int delta) {
@@ -127,6 +139,13 @@ class _VideoTimelineScreenState extends State<VideoTimelineScreen> {
                             ),
                             const Spacer(),
                             const Text('Timeline', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
+                            const SizedBox(width: 8),
+                            if (_loadingPresence)
+                              const SizedBox(
+                                height: 16,
+                                width: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              ),
                           ],
                         ),
                         const SizedBox(height: 12),
@@ -136,6 +155,8 @@ class _VideoTimelineScreenState extends State<VideoTimelineScreen> {
                           dates: dates,
                           selected: selected,
                           onSelect: (d) => setState(() => selected = d),
+                          hasVideosKeys: _daysWithVideos,
+                          keyForDate: _dateKey,
                         ),
                         const SizedBox(height: 16),
                         Glass(
@@ -214,6 +235,73 @@ class _VideoTimelineScreenState extends State<VideoTimelineScreen> {
     const names = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     return names[m-1];
   }
+
+  String _dateKey(DateTime d) {
+    // Use local date YYYY-MM-DD to match server query
+    return d.toIso8601String().split('T').first;
+  }
+
+  Future<void> _loadMonthVideoPresence() async {
+    if (_api == null) return;
+    final year = _selectedYear;
+    final month = _selectedMonth;
+    final monthDates = List<DateTime>.from(dates);
+    setState(() => _loadingPresence = true);
+
+    final found = <String>{};
+
+    // Process in small batches to avoid hammering the API
+    const batchSize = 6;
+    for (var i = 0; i < monthDates.length; i += batchSize) {
+      final batch = monthDates.sublist(i, i + batchSize > monthDates.length ? monthDates.length : i + batchSize);
+      final results = await Future.wait(batch.map((d) async {
+        try {
+          final items = await _api!.listByDate(d);
+          final k = _dateKey(d);
+          // Populate cache explicitly in case base API skipped storing
+          _cache[k] = items;
+          return items.isNotEmpty ? k : null;
+        } catch (_) {
+          return null;
+        }
+      }));
+      for (final k in results) {
+        if (k != null) found.add(k);
+      }
+      // If user navigated away to another month during load, abort
+      if (!mounted || _selectedYear != year || _selectedMonth != month) {
+        return;
+      }
+      // Optionally update incrementally
+      if (found.isNotEmpty) {
+        setState(() {
+          _daysWithVideos = {...found};
+        });
+      }
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _daysWithVideos = found;
+      _loadingPresence = false;
+    });
+  }
+}
+
+// Simple caching wrapper so repeated per-day loads reuse results
+class CachingVideoApi extends VideoApi {
+  final Map<String, List<VideoItem>> cache;
+  CachingVideoApi(int userId, this.cache) : super(userId);
+
+  @override
+  Future<List<VideoItem>> listByDate(DateTime date) async {
+    final k = date.toIso8601String().split('T').first;
+    final existing = cache[k];
+    if (existing != null) return existing;
+    final items = await super.listByDate(date);
+    cache[k] = items;
+    return items;
+  }
 }
 
 class _DatePill extends StatelessWidget {
@@ -221,7 +309,8 @@ class _DatePill extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final double? width;
-  const _DatePill({required this.date, required this.selected, required this.onTap, this.width});
+  final bool hasVideos;
+  const _DatePill({required this.date, required this.selected, required this.onTap, this.width, this.hasVideos = false});
 
   @override
   Widget build(BuildContext context) {
@@ -236,7 +325,12 @@ class _DatePill extends StatelessWidget {
           gradient: selected
               ? LinearGradient(colors: [accent, accent.withOpacity(.7)])
               : null,
-          border: Border.all(color: Colors.white.withOpacity(.1)),
+          border: Border.all(
+            color: selected
+                ? Colors.transparent
+                : (hasVideos ? presenceAccent.withOpacity(.7) : Colors.white.withOpacity(.1)),
+            width: hasVideos && !selected ? 1.5 : 1,
+          ),
           color: selected ? null : Colors.white.withOpacity(.03),
           borderRadius: BorderRadius.circular(18),
           boxShadow: selected
@@ -250,6 +344,20 @@ class _DatePill extends StatelessWidget {
             Text(month, style: TextStyle(color: selected ? Colors.black87 : Colors.white70)),
             const SizedBox(height: 6),
             Text(day, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: selected ? Colors.black : Colors.white)),
+            const SizedBox(height: 6),
+            // Presence indicator: show a small dot when there are videos on this day
+            if (hasVideos)
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: selected ? Colors.black87 : presenceAccent,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(color: presenceAccent.withOpacity(.5), blurRadius: selected ? 0 : 6, spreadRadius: selected ? 0 : -1),
+                  ],
+                ),
+              ),
           ],
         ),
       ),
@@ -330,7 +438,9 @@ class _MonthGrid extends StatelessWidget {
   final List<DateTime> dates; // assumes all dates belong to same month
   final DateTime? selected;
   final ValueChanged<DateTime> onSelect;
-  const _MonthGrid({required this.dates, required this.selected, required this.onSelect});
+  final Set<String> hasVideosKeys;
+  final String Function(DateTime) keyForDate;
+  const _MonthGrid({required this.dates, required this.selected, required this.onSelect, required this.hasVideosKeys, required this.keyForDate});
 
   @override
   Widget build(BuildContext context) {
@@ -372,11 +482,13 @@ class _MonthGrid extends StatelessWidget {
             d.year == selected!.year &&
             d.month == selected!.month &&
             d.day == selected!.day;
+        final hasVideos = hasVideosKeys.contains(keyForDate(d));
         return _DatePill(
           date: d,
           selected: isSel,
           onTap: () => onSelect(d),
           width: double.infinity,
+          hasVideos: hasVideos,
         );
       },
     );
