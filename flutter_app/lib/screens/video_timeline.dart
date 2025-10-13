@@ -130,6 +130,8 @@ class _VideoTimelineScreenState extends State<VideoTimelineScreen> {
                           ],
                         ),
                         const SizedBox(height: 12),
+                        const _WeekdayHeaders(),
+                        const SizedBox(height: 8),
                         _MonthGrid(
                           dates: dates,
                           selected: selected,
@@ -377,6 +379,34 @@ class _MonthGrid extends StatelessWidget {
           width: double.infinity,
         );
       },
+    );
+  }
+}
+
+class _WeekdayHeaders extends StatelessWidget {
+  const _WeekdayHeaders();
+
+  @override
+  Widget build(BuildContext context) {
+    const names = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    return Row(
+      children: List.generate(7, (i) {
+        return Expanded(
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: i == 0 || i == 6 ? 0 : 4),
+            child: Center(
+              child: Text(
+                names[i],
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white70,
+                ),
+              ),
+            ),
+          ),
+        );
+      }),
     );
   }
 }
