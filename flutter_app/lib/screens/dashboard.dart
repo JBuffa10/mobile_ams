@@ -91,30 +91,44 @@ class _DashboardScreenState extends State<DashboardScreen> {
 class _HeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return Glass(
-      padding: const EdgeInsets.all(20),
-      child: SizedBox(
-        height: 140,
-        child: Row(children:[
-          Expanded(child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: const [
-              Text('The Next Gen', style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800)),
-              SizedBox(height: 4),
-              Text('of your performance.', style: TextStyle(color: Colors.white70, fontSize: 16)),
-            ],
-          )),
-          const SizedBox(width: 12),
-          Container(
-            width: 90, height: 90,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              gradient: const LinearGradient(colors: [neonA, neonB], begin: Alignment.topLeft, end: Alignment.bottomRight),
-              boxShadow: [BoxShadow(color: neonA.withOpacity(.35), blurRadius: 24)],
-            ),
-          )
-        ]),
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          // Subtle neutral drop shadow only (no colored glow)
+          const BoxShadow(
+            color: Colors.black45,
+            blurRadius: 18,
+            spreadRadius: 0,
+            offset: Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Glass(
+        padding: const EdgeInsets.all(20),
+        child: SizedBox(
+          height: 140,
+          child: Row(children:[
+            Expanded(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: const [
+                Text('The Next Gen', style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800)),
+                SizedBox(height: 4),
+                Text('of your performance.', style: TextStyle(color: Colors.white70, fontSize: 16)),
+              ],
+            )),
+            const SizedBox(width: 12),
+            Container(
+              width: 90, height: 90,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                gradient: const LinearGradient(colors: [neonA, neonB], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                boxShadow: [BoxShadow(color: neonA.withOpacity(.35), blurRadius: 24)],
+              ),
+            )
+          ]),
+        ),
       ),
     );
   }
@@ -146,56 +160,72 @@ class _RingAndList extends StatelessWidget {
         ? (cards[1]['value']?.toString() ?? '+2')
         : '+2';
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          flex: 6,
-          child: Glass(
-            child: Column(
-              children: [
-                NeonRing(
-                  progress: (efficiency / 100.0).clamp(0.0, 1.0),
-                  center: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text('Movement Efficiency',
-                          style: TextStyle(color: Colors.white70)),
-                      const SizedBox(height: 6),
-                      Text(
-                        efficiency.toStringAsFixed(0),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 28,
-                          fontWeight: FontWeight.w700,
-                        ),
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: const [
+          BoxShadow(
+            color: Colors.black38,
+            blurRadius: 16,
+            spreadRadius: 0,
+            offset: Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(2),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              flex: 6,
+              child: Glass(
+                child: Column(
+                  children: [
+                    NeonRing(
+                      progress: (efficiency / 100.0).clamp(0.0, 1.0),
+                      center: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('Movement Efficiency',
+                              style: TextStyle(color: Colors.white70)),
+                          const SizedBox(height: 6),
+                          Text(
+                            efficiency.toStringAsFixed(0),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 28,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(delta, style: const TextStyle(color: Colors.white70)),
+                        ],
                       ),
-                      const SizedBox(height: 4),
-                      Text(delta, style: const TextStyle(color: Colors.white70)),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 7,
+              child: Column(
+                children: [
+                  for (final s in series) ...[
+                    _MetricRow(
+                      name: s['name']?.toString() ?? 'Metric',
+                      value: _lastPointValue(s).toString(),
+                      series: _pointsAsDoubles(s),
+                    ),
+                    const SizedBox(height: 12),
+                  ]
+                ],
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          flex: 7,
-          child: Column(
-            children: [
-              for (final s in series) ...[
-                _MetricRow(
-                  name: s['name']?.toString() ?? 'Metric',
-                  value: _lastPointValue(s).toString(),
-                  series: _pointsAsDoubles(s),
-                ),
-                const SizedBox(height: 12),
-              ]
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 
@@ -302,11 +332,29 @@ class _ActionTiles extends StatelessWidget {
       ),
     );
 
-    return Row(children: [
-      // AFTER
-      tile('Upload Video', Icons.upload_file, const Color.fromARGB(255, 156, 255, 106), onTap: () {
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UploadAndTimelineScreen()));
-      }),
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          const BoxShadow(
+            color: Colors.black45,
+            blurRadius: 18,
+            spreadRadius: 0,
+            offset: Offset(0, 8),
+          ),
+          BoxShadow(
+            color: Colors.tealAccent.withOpacity(0.12),
+            blurRadius: 30,
+            spreadRadius: 1,
+            offset: const Offset(10, 14),
+          ),
+        ],
+      ),
+      child: Row(children: [
+        // AFTER
+        tile('Upload Video', Icons.upload_file, const Color.fromARGB(255, 156, 255, 106), onTap: () {
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UploadAndTimelineScreen()));
+        }),
       // tile('Upload Video', Icons.upload_file, const Color.fromARGB(255, 156, 255, 106), onTap: ()=> _showDemo(context, 'Upload Video')),
       const SizedBox(width: 12),
       tile('Video Timeline', Icons.video_collection, const Color.fromARGB(255, 255, 171, 64), highlight: true, onTap: () {
@@ -314,7 +362,7 @@ class _ActionTiles extends StatelessWidget {
       }),
       const SizedBox(width: 12),
       tile('Video Library', Icons.video_library_outlined, const Color.fromARGB(255, 176, 115, 255), onTap: ()=> _showDemo(context, 'Video Library')),
-    ]);
+      ]),
+    );
   }
 }
-
