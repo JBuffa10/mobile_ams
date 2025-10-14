@@ -95,81 +95,148 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Create account')),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Glass(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                children: [
-                  TextFormField(
-                    controller: _emailController,
-                    decoration: const InputDecoration(labelText: 'Email'),
-                    keyboardType: TextInputType.emailAddress,
-                    validator: (v) {
-                      final s = (v ?? '').trim();
-                      if (s.isEmpty) return 'Email required';
-                      if (!s.contains('@')) return 'Enter a valid email';
-                      return null;
-                    },
-                  ),
-                  TextFormField(
-                    controller: _firstNameController,
-                    decoration: const InputDecoration(labelText: 'First name'),
-                    validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? 'Required' : null,
-                  ),
-                  TextFormField(
-                    controller: _lastNameController,
-                    decoration: const InputDecoration(labelText: 'Last name'),
-                    validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? 'Required' : null,
-                  ),
-                  TextFormField(
-                    controller: _birthdateController,
-                    decoration: InputDecoration(
-                      labelText: 'Birthdate (YYYY-MM-DD)',
-                      suffixIcon: IconButton(
-                        icon: const Icon(Icons.calendar_today),
-                        onPressed: _pickBirthdate,
+    final theme = ThemeData.dark(useMaterial3: true).copyWith(
+      scaffoldBackgroundColor: Colors.transparent,
+      inputDecorationTheme: const InputDecorationTheme(
+        labelStyle: TextStyle(color: Colors.white70),
+        hintStyle: TextStyle(color: Colors.white54),
+        enabledBorder: OutlineInputBorder(
+          borderSide: BorderSide(color: Colors.white24),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderSide: BorderSide(color: Colors.white70),
+        ),
+        suffixIconColor: Colors.white70,
+      ),
+    );
+
+    return Theme(
+      data: theme,
+      child: Scaffold(
+        body: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF0B0E10),
+                Color(0xFF0D1214),
+                Color(0xFF11161A),
+              ],
+            ),
+          ),
+          child: SafeArea(
+            child: Center(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final double target = constraints.maxWidth * 0.3;
+                  final double panelWidth = target.clamp(320.0, 560.0);
+                  return SizedBox(
+                    width: panelWidth,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(22),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.white.withOpacity(0.28),
+                            blurRadius: 48,
+                            spreadRadius: 8,
+                          ),
+                          BoxShadow(
+                            color: Colors.white.withOpacity(0.12),
+                            blurRadius: 80,
+                            spreadRadius: 2,
+                          ),
+                        ],
                       ),
-                    ),
-                    readOnly: true,
-                    onTap: _pickBirthdate,
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.black,
-                    ),
-                    onPressed: _loading ? null : _submit,
-                    child: _loading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child:
-                                CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Create Account',
-                            style: TextStyle(color: Colors.deepOrange)),
-                  ),
-                  if (_status != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        _status!,
-                        style: TextStyle(
-                          color: _status!.startsWith('Registration failed')
-                              ? Colors.red
-                              : Colors.green,
+                      child: Glass(
+                        padding: const EdgeInsets.all(20),
+                        child: Form(
+                          key: _formKey,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              TextFormField(
+                                controller: _emailController,
+                                decoration: const InputDecoration(labelText: 'Email'),
+                                keyboardType: TextInputType.emailAddress,
+                                style: const TextStyle(color: Colors.white),
+                                cursorColor: Colors.white,
+                                validator: (v) {
+                                  final s = (v ?? '').trim();
+                                  if (s.isEmpty) return 'Email required';
+                                  if (!s.contains('@')) return 'Enter a valid email';
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: 12),
+                              TextFormField(
+                                controller: _firstNameController,
+                                decoration: const InputDecoration(labelText: 'First name'),
+                                style: const TextStyle(color: Colors.white),
+                                cursorColor: Colors.white,
+                                validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                              ),
+                              const SizedBox(height: 12),
+                              TextFormField(
+                                controller: _lastNameController,
+                                decoration: const InputDecoration(labelText: 'Last name'),
+                                style: const TextStyle(color: Colors.white),
+                                cursorColor: Colors.white,
+                                validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                              ),
+                              const SizedBox(height: 12),
+                              TextFormField(
+                                controller: _birthdateController,
+                                decoration: InputDecoration(
+                                  labelText: 'Birthdate (YYYY-MM-DD)',
+                                  suffixIcon: IconButton(
+                                    icon: const Icon(Icons.calendar_today),
+                                    onPressed: _pickBirthdate,
+                                  ),
+                                ),
+                                readOnly: true,
+                                onTap: _pickBirthdate,
+                                style: const TextStyle(color: Colors.white),
+                                cursorColor: Colors.white,
+                              ),
+                              const SizedBox(height: 16),
+                              SizedBox(
+                                width: double.infinity,
+                                child: ElevatedButton(
+                                  onPressed: _loading ? null : _submit,
+                                  style: ElevatedButton.styleFrom(
+                                    foregroundColor: Colors.white,
+                                  ),
+                                  child: _loading
+                                      ? const SizedBox(
+                                          height: 20,
+                                          width: 20,
+                                          child: CircularProgressIndicator(strokeWidth: 2),
+                                        )
+                                      : const Text('Create Account'),
+                                ),
+                              ),
+                              if (_status != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 8),
+                                  child: Text(
+                                    _status!,
+                                    style: TextStyle(
+                                      color: _status!.startsWith('Registration failed')
+                                          ? Colors.red
+                                          : Colors.green,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                ],
+                  );
+                },
               ),
             ),
           ),
